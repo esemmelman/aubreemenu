@@ -1,62 +1,133 @@
-import {test,expect} from '@playwright/test';
-test.use({hasTouch:true});
-test('five accessible menus, admin CRUD, text scaling and locking',async({page})=>{
- let rows=[], adminPasscode='test-only';
- await page.route('**/functions/v1/aubreemenu-api',async route=>{
-  const b=route.request().postDataJSON();let result={ok:true};let status=200;
-  if(b.action==='list')result=rows;
-  else if(b.passcode!==adminPasscode){status=401;result={error:'Incorrect passcode.'}}
-  else if(b.action==='changePasscode')adminPasscode=b.newPasscode;
-  else if(b.action==='add'){const row={...b,id:'test-item'};rows.push(row);result=row}
-  else if(b.action==='update')rows=rows.map(r=>r.id===b.id?{...r,...b}:r);
-  else if(b.action==='delete')rows=rows.filter(r=>r.id!==b.id);
-  await route.fulfill({status,json:result});
- });
- await page.goto('/');
- await expect(page.getByRole('listbox')).toHaveCount(0);
- await expect(page.getByRole('button',{name:'Add item',exact:true})).toHaveCount(0);
- await expect(page.getByRole('button',{name:'Change passcode'})).toBeHidden();
- await page.getByRole('button',{name:'Admin',exact:true}).click();
- await page.getByLabel('Passcode',{exact:true}).fill('wrong');await page.getByRole('button',{name:'Unlock editing'}).click();
- await expect(page.getByRole('alert').filter({hasText:'Incorrect passcode.'})).toBeVisible();
- await page.getByLabel('Passcode',{exact:true}).fill('test-only');await page.getByRole('button',{name:'Unlock editing'}).click();
- await expect(page.getByRole('listbox')).toHaveCount(5);
- for(const subject of ['Spanish','English','Physical Sciences','U.S. History','Culinary']){
-  const card=page.locator('section').filter({has:page.getByRole('heading',{name:subject,exact:true})});
-  await card.getByRole('button',{name:'Add item',exact:true}).click();await page.getByLabel('Item name',{exact:true}).fill('Practice');await page.getByLabel('URL',{exact:true}).fill('https://example.com/');await page.getByRole('button',{name:'Save item'}).click();
-  await expect(card.getByRole('option',{name:'Practice',exact:true})).toHaveCount(1);
-  await card.getByRole('button',{name:'Edit selected'}).click();await page.getByLabel('Item name',{exact:true}).fill('Updated practice');await page.getByRole('button',{name:'Save item'}).click();await expect(card.getByRole('option',{name:'Updated practice'})).toHaveCount(1);
-  await card.getByRole('button',{name:'Delete selected'}).click();await page.getByRole('button',{name:'Delete item',exact:true}).click();await expect(card.getByRole('option')).toHaveCount(0);
- }
- await page.getByRole('button',{name:'Change passcode'}).click();
- await expect(page.getByLabel('Current passcode',{exact:true})).toHaveCount(0);
- await page.getByLabel('New passcode',{exact:true}).fill('updated-test-only');
- await page.getByLabel('Confirm new passcode',{exact:true}).fill('mismatch');
- await page.getByRole('button',{name:'Save passcode'}).click();
- await expect(page.getByRole('alert').filter({hasText:'The new passcodes do not match.'})).toBeVisible();
- await page.getByLabel('Confirm new passcode',{exact:true}).fill('updated-test-only');
- await page.getByRole('button',{name:'Save passcode'}).click();
- await expect(page.getByRole('status')).toHaveText('Admin passcode changed.');
- await page.getByLabel('Text size').selectOption('42');await expect(page.locator('html')).toHaveCSS('font-size','42px');
- await page.getByRole('button',{name:'Lock admin'}).click();await expect(page.getByRole('button',{name:'Add item',exact:true})).toHaveCount(0);
- await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.reload();await expect(page.locator('html')).toHaveCSS('font-size','42px');
- await page.getByRole('button',{name:'Admin',exact:true}).click();
- await page.getByLabel('Passcode',{exact:true}).fill('test-only');
- await page.getByRole('button',{name:'Unlock editing'}).click();
- await expect(page.getByRole('alert').filter({hasText:'Incorrect passcode.'})).toBeVisible();
- await page.getByLabel('Passcode',{exact:true}).fill('updated-test-only');
- await page.getByRole('button',{name:'Unlock editing'}).click();
- await expect(page.getByRole('listbox')).toHaveCount(5);
-});
-test('network errors provide a retry path',async({page})=>{await page.route('**/functions/v1/aubreemenu-api',r=>r.abort());await page.goto('/');await expect(page.getByRole('status')).toContainText('Could not load menus');await expect(page.getByRole('button',{name:'Refresh menus'})).toBeEnabled()});
+import {test, expect} from '@playwright/test';
 
-test('public menu links navigate from a mobile tap',async({page})=>{
- await page.setViewportSize({width:390,height:844});
- await page.route('**/functions/v1/aubreemenu-api',route=>route.fulfill({json:[{id:'1',subject:'Spanish',name:'Practice',url:'https://example.com/'}]}));
- await page.goto('/');
- const link=page.getByRole('link',{name:'Practice'});
- await expect(link).toHaveAttribute('href','https://example.com/');
- await Promise.all([page.waitForURL('https://example.com/'),link.tap()]);
- await expect(page).toHaveURL('https://example.com/');
+test.use({hasTouch: true});
+
+async function mockMenus(page) {
+  let menus = [
+    {id: 'spanish', name: 'Spanish', items: [{id: 'practice', name: 'Practice', url: 'https://example.com/'}]},
+    {id: 'english', name: 'English', items: []}
+  ];
+  let passcode = 'test-only';
+  await page.route('**/functions/v1/aubreemenu-api', async route => {
+    const body = route.request().postDataJSON();
+    if (body.action === 'listMenus') return route.fulfill({json: menus});
+    if (body.passcode !== passcode) {
+      return route.fulfill({status: 401, json: {error: 'Incorrect passcode.'}});
+    }
+    if (body.action === 'changePasscode') passcode = body.newPasscode;
+    if (body.action === 'addMenu') menus.push({id: 'new-menu', name: body.name, items: []});
+    if (body.action === 'renameMenu') menus.find(menu => menu.id === body.id).name = body.name;
+    if (body.action === 'deleteMenu') menus = menus.filter(menu => menu.id !== body.id);
+    if (body.action === 'add') {
+      const menu = menus.find(entry => entry.id === body.menuId);
+      menu.items.push({id: 'new-item', name: body.name, url: body.url});
+    }
+    if (body.action === 'update') {
+      const menu = menus.find(entry => entry.id === body.menuId);
+      Object.assign(menu.items.find(item => item.id === body.id), {name: body.name, url: body.url});
+    }
+    if (body.action === 'delete') {
+      for (const menu of menus) menu.items = menu.items.filter(item => item.id !== body.id);
+    }
+    await route.fulfill({json: {ok: true}});
+  });
+}
+
+async function unlock(page, passcode) {
+  await page.getByRole('button', {name: 'Admin', exact: true}).click();
+  await page.getByLabel('Passcode', {exact: true}).fill(passcode);
+  await page.getByRole('button', {name: 'Unlock editing'}).click();
+}
+
+test('admin can create, rename and delete menus and their links', async ({page}) => {
+  await mockMenus(page);
+  await page.goto('/');
+  await expect(page.getByRole('button', {name: 'Add menu'})).toBeHidden();
+  await unlock(page, 'wrong');
+  await expect(page.getByRole('alert').filter({hasText: 'Incorrect passcode.'})).toBeVisible();
+  await page.getByLabel('Passcode', {exact: true}).fill('test-only');
+  await page.getByRole('button', {name: 'Unlock editing'}).click();
+
+  await page.getByRole('button', {name: 'Add menu'}).click();
+  await page.getByLabel('Menu name').fill('Art');
+  await page.getByRole('button', {name: 'Save menu'}).click();
+  await page.getByRole('link', {name: 'Art'}).click();
+  await expect(page.getByText('No links in this menu yet.')).toBeVisible();
+
+  await page.getByRole('button', {name: 'Add item'}).click();
+  await page.getByLabel('Item name').fill('Sketchbook');
+  await page.getByLabel('URL').fill('https://example.com/');
+  await page.getByRole('button', {name: 'Save item'}).click();
+
+  await page.getByRole('link', {name: 'Main menu'}).click();
+  await page.getByRole('button', {name: 'Rename Art'}).click();
+  await page.getByLabel('Menu name').fill('Studio');
+  await page.getByRole('button', {name: 'Save menu'}).click();
+  await page.getByRole('link', {name: 'Studio'}).click();
+  await page.getByRole('button', {name: 'Edit Sketchbook'}).click();
+  await page.getByLabel('Item name').fill('Drawing guide');
+  await page.getByRole('button', {name: 'Save item'}).click();
+  await expect(page.getByRole('link', {name: 'Drawing guide'})).toBeVisible();
+
+  await page.getByRole('button', {name: 'Delete Drawing guide'}).click();
+  await page.getByRole('button', {name: 'Delete item', exact: true}).click();
+  await expect(page.getByRole('link', {name: 'Drawing guide'})).toBeHidden();
+  await page.getByRole('link', {name: 'Main menu'}).click();
+  await page.getByRole('button', {name: 'Delete Studio'}).click();
+  await expect(page.getByRole('dialog')).toContainText('and all links inside it');
+  await page.getByRole('button', {name: 'Cancel'}).click();
+  await expect(page.getByRole('link', {name: 'Studio'})).toBeVisible();
+  await page.getByRole('button', {name: 'Delete Studio'}).click();
+  await page.getByRole('button', {name: 'Delete menu', exact: true}).click();
+  await expect(page.getByRole('link', {name: 'Studio'})).toBeHidden();
+  await expect(page.getByRole('link', {name: 'Spanish'})).toBeVisible();
+});
+
+test('admin can change passcode, lock editing and keep text size', async ({page}) => {
+  await mockMenus(page);
+  await page.goto('/');
+  await unlock(page, 'test-only');
+  await page.getByRole('button', {name: 'Change passcode'}).click();
+  await expect(page.getByLabel('Current passcode', {exact: true})).toHaveCount(0);
+  await page.getByLabel('New passcode', {exact: true}).fill('updated-test-only');
+  await page.getByLabel('Confirm new passcode', {exact: true}).fill('mismatch');
+  await page.getByRole('button', {name: 'Save passcode'}).click();
+  await expect(page.getByRole('alert').filter({hasText: 'The new passcodes do not match.'})).toBeVisible();
+  await page.getByLabel('Confirm new passcode', {exact: true}).fill('updated-test-only');
+  await page.getByRole('button', {name: 'Save passcode'}).click();
+  await expect(page.getByRole('status')).toHaveText('Admin passcode changed.');
+  await page.getByLabel('Text size').selectOption('42');
+  await page.getByRole('button', {name: 'Lock admin'}).click();
+  await expect(page.getByRole('button', {name: 'Add menu'})).toBeHidden();
+  await page.setViewportSize({width: 390, height: 844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.reload();
+  await expect(page.locator('html')).toHaveCSS('font-size', '42px');
+  await unlock(page, 'test-only');
+  await expect(page.getByRole('alert').filter({hasText: 'Incorrect passcode.'})).toBeVisible();
+  await page.getByLabel('Passcode', {exact: true}).fill('updated-test-only');
+  await page.getByRole('button', {name: 'Unlock editing'}).click();
+  await expect(page.getByRole('button', {name: 'Add menu'})).toBeVisible();
+});
+
+test('network errors provide a retry path', async ({page}) => {
+  await page.route('**/functions/v1/aubreemenu-api', route => route.abort());
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('Could not load menus');
+  await expect(page.getByRole('button', {name: 'Refresh menus'})).toBeEnabled();
+});
+
+test('mobile taps open a menu and navigate to a link', async ({page}) => {
+  await mockMenus(page);
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/');
+  await page.getByRole('link', {name: 'Spanish'}).tap();
+  await expect(page.getByRole('heading', {name: 'Spanish'})).toBeFocused();
+  await page.goBack();
+  await expect(page.getByRole('heading', {name: "Aubree's Learning Menu"})).toBeVisible();
+  await page.getByRole('link', {name: 'Spanish'}).tap();
+  const link = page.getByRole('link', {name: 'Practice'});
+  await expect(link).toHaveAttribute('href', 'https://example.com/');
+  await page.route('https://example.com/', route => route.fulfill({body: 'Practice link'}));
+  await Promise.all([page.waitForURL('https://example.com/'), link.tap()]);
 });

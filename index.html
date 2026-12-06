@@ -1,8 +1,24 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#183d35"><title>Aubree's Learning Menu</title><link rel="stylesheet" href="style.css?v=1.0.6"></head>
-<body><a class="skip" href="#menus">Skip to subjects</a>
-<main><div class="toolbar"><label for="text-size">Text size <select id="text-size"><option value="28">Large</option><option value="34">Extra large</option><option value="42">Largest</option></select></label><button id="refresh">Refresh menus</button><button id="admin">Admin</button><button id="change-passcode" hidden>Change passcode</button><span class="version">Version 1.0.6</span></div><p id="status" role="status" aria-live="polite">Loading your menus…</p><div id="menus" class="menus"></div></main>
-<dialog id="login"><form id="login-form"><h2>Admin access</h2><label for="passcode">Passcode</label><input id="passcode" type="password" autocomplete="current-password" required maxlength="100"><p id="login-error" role="alert"></p><div class="actions"><button type="button" data-close="login">Cancel</button><button class="primary" type="submit">Unlock editing</button></div></form></dialog>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#183d35"><title>Aubree's Learning Menu</title><link rel="stylesheet" href="style.css?v=1.1.0"></head>
+<body>
+<a class="skip" id="skip-menu" href="#menu-title">Skip to menu</a>
+<main class="panel">
+  <nav aria-label="Learning menu" class="menu">
+    <a id="main-menu" class="main-menu" href="#" hidden>← Main menu</a>
+    <h1 id="menu-title" tabindex="-1">Aubree’s Learning Menu</h1>
+    <ul id="menus" class="menu-list"></ul>
+    <p id="empty" hidden></p>
+    <button id="add-entry" class="primary" type="button" hidden>Add menu</button>
+  </nav>
+  <p id="status" role="status">Loading your menus…</p>
+  <div class="toolbar">
+    <label for="text-size">Text size <select id="text-size"><option value="28">Large</option><option value="34">Extra large</option><option value="42">Largest</option></select></label>
+    <button id="refresh" type="button">Refresh menus</button>
+    <button id="admin" type="button">Admin</button>
+    <button id="change-passcode" type="button" hidden>Change passcode</button>
+  </div>
+</main>
+<dialog id="login" aria-labelledby="login-title"><form id="login-form"><h2 id="login-title">Admin access</h2><label for="passcode">Passcode</label><input id="passcode" type="password" autocomplete="current-password" required maxlength="100"><p id="login-error" role="alert"></p><div class="actions"><button type="button" data-close="login">Cancel</button><button class="primary" type="submit">Unlock editing</button></div></form></dialog>
 <dialog id="passcode-dialog" aria-labelledby="passcode-title">
 <form id="change-passcode-form">
 <h2 id="passcode-title">Change passcode</h2>
@@ -13,5 +29,5 @@
 <p id="change-passcode-error" role="alert"></p>
 <div class="actions"><button id="cancel-passcode-change" type="button" data-close="passcode-dialog">Cancel</button><button class="primary" type="submit">Save passcode</button></div>
 </form></dialog>
-<dialog id="editor"><form id="item-form"><h2 id="editor-title">Add item</h2><label for="item-name">Item name</label><input id="item-name" required maxlength="160"><label for="item-url">URL</label><input id="item-url" type="url" required maxlength="2048" placeholder="https://example.com"><p id="edit-error" role="alert"></p><div class="actions"><button type="button" data-close="editor">Cancel</button><button class="primary" type="submit">Save item</button></div></form></dialog>
-<dialog id="delete-dialog"><form id="delete-form"><h2>Delete item?</h2><p id="delete-description"></p><p id="delete-error" role="alert"></p><div class="actions"><button type="button" data-close="delete-dialog">Cancel</button><button class="danger" type="submit">Delete item</button></div></form></dialog><script type="module" src="app.js?v=1.0.6"></script></body></html>
+<dialog id="editor" aria-labelledby="editor-title"><form id="item-form"><h2 id="editor-title">Add item</h2><label id="name-label" for="item-name">Item name</label><input id="item-name" required maxlength="160"><div id="url-field"><label for="item-url">URL</label><input id="item-url" type="url" required maxlength="2048" placeholder="https://example.com"></div><p id="edit-error" role="alert"></p><div class="actions"><button type="button" data-close="editor">Cancel</button><button class="primary" id="save-entry" type="submit">Save item</button></div></form></dialog>
+<dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description"><form id="delete-form"><h2 id="delete-title">Delete item?</h2><p id="delete-description"></p><p id="delete-error" role="alert"></p><div class="actions"><button type="button" data-close="delete-dialog" autofocus>Cancel</button><button class="danger" id="delete-confirm" type="submit">Delete item</button></div></form></dialog><script type="module" src="app.js?v=1.1.0"></script></body></html>
