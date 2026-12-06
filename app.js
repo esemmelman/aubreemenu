@@ -4,8 +4,8 @@ const colors = ['#356946','#275b89','#71549b','#986018','#a34354'];
 const $ = id => document.getElementById(id);
 let items = [], passcode = '', editing = null, deleting = null;
 const selections = new Map();
-async function api(action, data = {}) {
-  const response = await fetch(API, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data,...(action === 'list' ? {} : {passcode})}),signal:AbortSignal.timeout(20000)});
+async function api(action, data = {}, credential = passcode) {
+  const response = await fetch(API, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data,...(action === 'list' ? {} : {passcode:credential})}),signal:AbortSignal.timeout(20000)});
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Unable to complete this request. Please try again.');
   return result;
@@ -35,6 +35,7 @@ function render() {
     $('menus').append(card);
   });
   $('admin').textContent=passcode?'Lock admin':'Admin';
+  $('change-passcode').hidden=!passcode;
 }
 async function refresh(){ $('refresh').disabled=true;try{items=await api('list');render();$('status').textContent=passcode?'Select an item to edit or delete.':''}catch(e){$('status').textContent=`Could not load menus. ${e.message}`;if(!$('menus').children.length)render()}finally{$('refresh').disabled=false} }
 function edit(subject,item=null){editing={subject,id:item?.id};$('editor-title').textContent=`${item?'Edit':'Add'} item · ${subject}`;$('item-name').value=item?.name||'';$('item-url').value=item?.url||'';$('edit-error').textContent='';$('editor').showModal();$('item-name').focus()}
@@ -42,6 +43,28 @@ $('admin').onclick=()=>{if(passcode){passcode='';render();$('status').textConten
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());
 async function submit(event,errorId,work){event.preventDefault();const b=event.submitter;b.disabled=true;$(errorId).textContent='';try{await work()}catch(e){$(errorId).textContent=e.message}finally{b.disabled=false}}
 $('login-form').onsubmit=e=>submit(e,'login-error',async()=>{passcode=$('passcode').value;try{await api('login')}catch(err){passcode='';throw err}finally{$('passcode').value=''}$('login').close();render();$('status').textContent='Admin editing is unlocked. Lock admin when finished.'});
+$('change-passcode').onclick=()=>{
+  $('change-passcode-error').textContent='';
+  $('passcode-dialog').showModal();
+};
+$('passcode-dialog').onclose=()=>$('change-passcode-form').reset();
+$('passcode-dialog').oncancel=e=>{
+  if($('cancel-passcode-change').disabled)e.preventDefault();
+};
+$('change-passcode-form').onsubmit=e=>submit(e,'change-passcode-error',async()=>{
+  const newPasscode=$('new-passcode').value;
+  if(newPasscode!==$('confirm-passcode').value)throw Error('The new passcodes do not match.');
+  const cancel=$('cancel-passcode-change');
+  cancel.disabled=true;
+  try{
+    await api('changePasscode',{newPasscode},$('current-passcode').value);
+    passcode=newPasscode;
+    $('passcode-dialog').close();
+    $('status').textContent='Admin passcode changed.';
+  }finally{
+    cancel.disabled=false;
+  }
+});
 $('item-form').onsubmit=e=>submit(e,'edit-error',async()=>{const name=$('item-name').value.trim();const url=$('item-url').value.trim();if(!name)throw Error('Enter an item name.');if(!['http:','https:'].includes(new URL(url).protocol))throw Error('Use an http:// or https:// URL.');await api(editing.id?'update':'add',{...editing,name,url});$('editor').close();await refresh()});
 $('delete-form').onsubmit=e=>submit(e,'delete-error',async()=>{await api('delete',{id:deleting.id});$('delete-dialog').close();await refresh()});
 $('refresh').onclick=refresh;

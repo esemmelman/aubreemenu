@@ -1,11 +1,12 @@
 import {test,expect} from '@playwright/test';
 test.use({hasTouch:true});
 test('five accessible menus, admin CRUD, text scaling and locking',async({page})=>{
- let rows=[];
+ let rows=[], adminPasscode='test-only';
  await page.route('**/functions/v1/aubreemenu-api',async route=>{
   const b=route.request().postDataJSON();let result={ok:true};let status=200;
   if(b.action==='list')result=rows;
-  else if(b.passcode!=='test-only'){status=401;result={error:'Incorrect passcode.'}}
+  else if(b.passcode!==adminPasscode){status=401;result={error:'Incorrect passcode.'}}
+  else if(b.action==='changePasscode')adminPasscode=b.newPasscode;
   else if(b.action==='add'){const row={...b,id:'test-item'};rows.push(row);result=row}
   else if(b.action==='update')rows=rows.map(r=>r.id===b.id?{...r,...b}:r);
   else if(b.action==='delete')rows=rows.filter(r=>r.id!==b.id);
@@ -14,6 +15,7 @@ test('five accessible menus, admin CRUD, text scaling and locking',async({page})
  await page.goto('/');
  await expect(page.getByRole('listbox')).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Add item',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Change passcode'})).toBeHidden();
  await page.getByRole('button',{name:'Admin',exact:true}).click();
  await page.getByLabel('Passcode',{exact:true}).fill('wrong');await page.getByRole('button',{name:'Unlock editing'}).click();
  await expect(page.getByRole('alert').filter({hasText:'Incorrect passcode.'})).toBeVisible();
@@ -26,10 +28,26 @@ test('five accessible menus, admin CRUD, text scaling and locking',async({page})
   await card.getByRole('button',{name:'Edit selected'}).click();await page.getByLabel('Item name',{exact:true}).fill('Updated practice');await page.getByRole('button',{name:'Save item'}).click();await expect(card.getByRole('option',{name:'Updated practice'})).toHaveCount(1);
   await card.getByRole('button',{name:'Delete selected'}).click();await page.getByRole('button',{name:'Delete item',exact:true}).click();await expect(card.getByRole('option')).toHaveCount(0);
  }
+ await page.getByRole('button',{name:'Change passcode'}).click();
+ await page.getByLabel('Current passcode',{exact:true}).fill('test-only');
+ await page.getByLabel('New passcode',{exact:true}).fill('updated-test-only');
+ await page.getByLabel('Confirm new passcode',{exact:true}).fill('mismatch');
+ await page.getByRole('button',{name:'Save passcode'}).click();
+ await expect(page.getByRole('alert').filter({hasText:'The new passcodes do not match.'})).toBeVisible();
+ await page.getByLabel('Confirm new passcode',{exact:true}).fill('updated-test-only');
+ await page.getByRole('button',{name:'Save passcode'}).click();
+ await expect(page.getByRole('status')).toHaveText('Admin passcode changed.');
  await page.getByLabel('Text size').selectOption('42');await expect(page.locator('html')).toHaveCSS('font-size','42px');
  await page.getByRole('button',{name:'Lock admin'}).click();await expect(page.getByRole('button',{name:'Add item',exact:true})).toHaveCount(0);
  await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.reload();await expect(page.locator('html')).toHaveCSS('font-size','42px');
+ await page.getByRole('button',{name:'Admin',exact:true}).click();
+ await page.getByLabel('Passcode',{exact:true}).fill('test-only');
+ await page.getByRole('button',{name:'Unlock editing'}).click();
+ await expect(page.getByRole('alert').filter({hasText:'Incorrect passcode.'})).toBeVisible();
+ await page.getByLabel('Passcode',{exact:true}).fill('updated-test-only');
+ await page.getByRole('button',{name:'Unlock editing'}).click();
+ await expect(page.getByRole('listbox')).toHaveCount(5);
 });
 test('network errors provide a retry path',async({page})=>{await page.route('**/functions/v1/aubreemenu-api',r=>r.abort());await page.goto('/');await expect(page.getByRole('status')).toContainText('Could not load menus');await expect(page.getByRole('button',{name:'Refresh menus'})).toBeEnabled()});
 
