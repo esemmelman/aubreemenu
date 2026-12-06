@@ -9,7 +9,7 @@ try { sessionToken = localStorage.getItem(adminSessionKey) || ''; } catch {}
 let savingOrder = false;
 
 async function api(action, data = {}) {
-  const token = action === 'listMenus' || action === 'login' ? '' : sessionToken;
+  const token = action === 'listMenuTree' || action === 'login' ? '' : sessionToken;
   const payload = token ? {action, ...data, sessionToken: token} : {action, ...data};
   const response = await fetch(API, {
     method: 'POST',
@@ -43,18 +43,19 @@ function button(label, entry, onClick) {
 }
 
 function menuRow(entry, menu, entries) {
+  const isMenu = !entry.url;
   const row = document.createElement('li');
   const link = document.createElement('a');
   link.textContent = entry.name;
-  link.href = menu ? entry.url : '#' + entry.id;
+  link.href = isMenu ? '#' + entry.id : entry.url;
   row.append(link);
   if (adminUnlocked) {
     const actions = document.createElement('div');
     actions.className = 'row-actions';
-    const edit = menu ? () => editEntry(menu, entry) : () => editEntry(null, entry);
+    const edit = () => editEntry(menu, entry, isMenu);
     if (entries.length > 1) actions.append(reorderHandle(row, entry, menu, entries));
-    actions.append(button(menu ? 'Edit' : 'Rename', entry, edit),
-      button('Delete', entry, () => confirmDelete(entry, !menu)));
+    actions.append(button(isMenu ? 'Rename' : 'Edit', entry, edit),
+      button('Delete', entry, () => confirmDelete(entry, isMenu)));
     row.append(actions);
   }
   return row;
@@ -128,7 +129,7 @@ async function saveOrder(entries, menu, from, to) {
   let focusIndex = from;
   try {
     await api('reorder', {menuId: menu?.id ?? null, ids: reordered.map(entry => entry.id)});
-    entries.splice(0, entries.length, ...reordered);
+    reordered.forEach((entry, index) => { entry.sortOrder = index + 1; });
     focusIndex = to;
     $('status').textContent = `${moved.name} moved to position ${to + 1} of ${entries.length}.`;
   } catch (error) {
@@ -145,21 +146,25 @@ async function saveOrder(entries, menu, from, to) {
 
 function render() {
   const menu = menus.find(entry => '#' + entry.id === location.hash);
-  const entries = menu ? menu.items : menus;
+  const children = menus.filter(entry => (entry.parentId ?? null) === (menu?.id ?? null));
+  const entries = [...children, ...(menu?.items ?? [])].sort(
+    (a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER)
+  );
   menuTitle.textContent = menu?.name || homeTitle;
   $('menus').classList.toggle('subject-links', Boolean(menu));
   $('menus').replaceChildren(...entries.map(entry => menuRow(entry, menu, entries)));
   $('empty').hidden = entries.length > 0 || !loaded;
-  $('empty').textContent = menu ? 'No links in this menu yet.' : 'No menus yet.';
-  $('add-entry').hidden = !adminUnlocked || !loaded;
-  $('add-entry').textContent = menu ? 'Add item' : 'Add menu';
-  $('add-entry').onclick = () => editEntry(menu);
+  $('empty').textContent = menu ? 'This menu is empty.' : 'No menus yet.';
+  $('add-actions').hidden = !adminUnlocked || !loaded;
+  $('add-menu').onclick = () => editEntry(menu, null, true);
+  $('add-item').hidden = !menu;
+  $('add-item').onclick = () => editEntry(menu, null, false);
 }
 
 let loaded = false;
 async function refresh() {
   try {
-    menus = await api('listMenus');
+    menus = await api('listMenuTree');
     loaded = true;
     $('status').textContent = '';
     render();
@@ -168,8 +173,7 @@ async function refresh() {
   }
 }
 
-function editEntry(menu, entry) {
-  const isMenu = !menu;
+function editEntry(menu, entry, isMenu) {
   editing = {id: entry?.id, menuId: menu?.id, isMenu};
   $('editor-title').textContent = isMenu
     ? (entry ? 'Rename menu' : 'Add menu')
@@ -189,7 +193,7 @@ function confirmDelete(entry, isMenu) {
   deleting = {id: entry.id, isMenu};
   $('delete-title').textContent = isMenu ? 'Delete menu?' : 'Delete item?';
   $('delete-description').textContent = isMenu
-    ? `Delete “${entry.name}” and all links inside it?`
+    ? `Delete “${entry.name}” and all submenus and links inside it?`
     : `Delete “${entry.name}”?`;
   $('delete-confirm').textContent = isMenu ? 'Delete menu' : 'Delete item';
   $('delete-error').textContent = '';
@@ -205,7 +209,8 @@ $('back').onclick = () => {
   if (history.length > 1) {
     history.back();
   } else if (location.hash) {
-    location.replace('#');
+    const menu = menus.find(entry => '#' + entry.id === location.hash);
+    location.replace('#' + (menu?.parentId ?? ''));
   }
 };
 $('skip-menu').onclick = event => {
@@ -288,7 +293,7 @@ $('item-form').onsubmit = event => submit(event, 'edit-error', async () => {
   const name = $('item-name').value.trim();
   if (!name) throw Error(isMenu ? 'Enter a menu name.' : 'Enter an item name.');
   if (isMenu) {
-    await api(id ? 'renameMenu' : 'addMenu', {id, name});
+    await api(id ? 'renameMenu' : 'addMenu', {id, name, parentId: menuId ?? null});
   } else {
     const url = $('item-url').value.trim();
     let protocol;

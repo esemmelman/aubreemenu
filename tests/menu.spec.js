@@ -9,9 +9,10 @@ async function mockMenus(page) {
   ];
   let passcode = 'test-only';
   let activeToken = '';
+  let nextMenuId = 1;
   await page.route('**/functions/v1/aubreemenu-api', async route => {
     const body = route.request().postDataJSON();
-    if (body.action === 'listMenus') return route.fulfill({json: menus});
+    if (body.action === 'listMenuTree') return route.fulfill({json: menus});
     if (body.action === 'login') {
       if (body.passcode !== passcode) {
         return route.fulfill({status: 401, json: {error: 'Incorrect passcode.'}});
@@ -25,10 +26,12 @@ async function mockMenus(page) {
     if (body.action === 'changePasscode') passcode = body.newPasscode;
     if (body.action === 'reorder') {
       const menu = menus.find(entry => entry.id === body.menuId);
-      const entries = menu ? menu.items : menus;
-      entries.splice(0, entries.length, ...body.ids.map(id => entries.find(entry => entry.id === id)));
+      const entries = [...menus, ...(menu?.items ?? [])];
+      body.ids.forEach((id, index) => { entries.find(entry => entry.id === id).sortOrder = index + 1; });
     }
-    if (body.action === 'addMenu') menus.push({id: 'new-menu', name: body.name, items: []});
+    if (body.action === 'addMenu') {
+      menus.push({id: `new-menu-${nextMenuId++}`, parentId: body.parentId, name: body.name, items: []});
+    }
     if (body.action === 'renameMenu') menus.find(menu => menu.id === body.id).name = body.name;
     if (body.action === 'deleteMenu') menus = menus.filter(menu => menu.id !== body.id);
     if (body.action === 'add') {
@@ -66,7 +69,7 @@ test('admin can create, rename and delete menus and their links', async ({page})
   await page.getByLabel('Menu name').fill('Art');
   await page.getByRole('button', {name: 'Save menu'}).click();
   await page.getByRole('link', {name: 'Art'}).click();
-  await expect(page.getByText('No links in this menu yet.')).toBeVisible();
+  await expect(page.getByText('This menu is empty.')).toBeVisible();
 
   await page.getByRole('button', {name: 'Add item'}).click();
   await page.getByLabel('Item name').fill('Sketchbook');
@@ -88,7 +91,7 @@ test('admin can create, rename and delete menus and their links', async ({page})
   await expect(page.getByRole('link', {name: 'Drawing guide'})).toBeHidden();
   await page.getByRole('button', {name: 'Back'}).click();
   await page.getByRole('button', {name: 'Delete Studio'}).click();
-  await expect(page.getByRole('dialog')).toContainText('and all links inside it');
+  await expect(page.getByRole('dialog')).toContainText('and all submenus and links inside it');
   await page.getByRole('button', {name: 'Cancel'}).click();
   await expect(page.getByRole('link', {name: 'Studio'})).toBeVisible();
   await page.getByRole('button', {name: 'Delete Studio'}).click();
@@ -153,6 +156,40 @@ test('network errors provide a retry path', async ({page}) => {
   await page.goto('/');
   await expect(page.getByRole('status')).toContainText('Could not load menus');
   await expect(page.getByRole('status')).toContainText('Reload the page to try again.');
+});
+
+test('each menu can contain submenus and links together', async ({page}) => {
+  await mockMenus(page);
+  await page.goto('/');
+  await unlock(page, 'test-only');
+  await page.getByRole('link', {name: 'Spanish', exact: true}).click();
+  await expect(page.getByRole('button', {name: 'Add item', exact: true})).toBeVisible();
+
+  for (const name of ['Vocabulary', 'Verbs']) {
+    await page.getByRole('button', {name: 'Add menu', exact: true}).click();
+    await page.getByLabel('Menu name').fill(name);
+    await page.getByRole('button', {name: 'Save menu'}).click();
+    await page.getByRole('link', {name, exact: true}).click();
+    await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
+  }
+
+  await page.getByRole('button', {name: 'Add item', exact: true}).click();
+  await page.getByLabel('Item name').fill('Verb practice');
+  await page.getByLabel('URL').fill('https://example.com/verbs');
+  await page.getByRole('button', {name: 'Save item'}).click();
+  await expect(page.getByRole('link', {name: 'Verb practice'})).toHaveAttribute('href', 'https://example.com/verbs');
+
+  const back = page.getByRole('button', {name: 'Back', exact: true});
+  await back.click();
+  await expect(page.getByRole('heading', {name: 'Vocabulary', exact: true})).toBeVisible();
+  await back.click();
+  await page.getByRole('button', {name: 'Reorder Practice'}).press('ArrowUp');
+  const entries = page.getByRole('navigation').getByRole('link');
+  await expect(entries).toHaveText(['Practice', 'Vocabulary']);
+  await page.reload();
+  await expect(entries).toHaveText(['Practice', 'Vocabulary']);
+  await back.click();
+  await expect(entries).toHaveText(['Spanish', 'English']);
 });
 
 test('admin can reorder menus and links with a mouse, keyboard and touch', async ({page}) => {

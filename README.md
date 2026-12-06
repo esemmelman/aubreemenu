@@ -2,7 +2,7 @@
 
 The centered main menu opens one subject at a time. Each item opens in the current tab. Use the Back arrow in the title row to return to the previous page.
 
-Admin unlocks controls to add, rename, and delete menus from the main screen and to add, edit, and delete links inside each menu. Deleting a menu also deletes its links after confirmation. Select Admin again to change the passcode or lock editing. Locking or reloading hides editing controls. The same browser can reopen Admin without a prompt for 90 days after a successful passcode login.
+Admin unlocks controls to manage top-level menus. Inside a menu, use Add menu to create a submenu or Add item to add a link. Deleting a menu also deletes its submenus and links after confirmation. Select Admin again to change the passcode or lock editing. Locking or reloading hides editing controls. The same browser can reopen Admin without a prompt for 90 days after a successful passcode login.
 
 In Admin, drag a reorder handle to move a menu or link. You can also focus the handle and press Up or Down. The order is saved for everyone.
 

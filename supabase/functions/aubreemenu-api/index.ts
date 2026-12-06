@@ -34,7 +34,10 @@ Deno.serve(async req=>{
   const {action}=body;
   if(action==='list')return reply(await db('aubreemenu_items_v1?select=id,subject,name,url&order=name.asc'));
   if(action==='listMenus'){
-   return reply(await db(`${menusTable}?select=id,name,items:aubreemenu_items_v1(id,name,url)&order=sort_order.asc.nullslast,position.asc&items.order=sort_order.asc.nullslast,name.asc,id.asc`));
+   return reply(await db(`${menusTable}?select=id,name,items:aubreemenu_items_v1(id,name,url)&parent_menu_id=is.null&order=sort_order.asc.nullslast,position.asc&items.order=sort_order.asc.nullslast,name.asc,id.asc`));
+  }
+  if(action==='listMenuTree'){
+   return reply(await db(`${menusTable}?select=id,name,parentId:parent_menu_id,sortOrder:sort_order,items:aubreemenu_items_v1(id,name,url,sortOrder:sort_order)&order=sort_order.asc.nullslast,position.asc&items.order=sort_order.asc.nullslast,name.asc,id.asc`));
   }
   if(!['login','resume','add','update','delete','changePasscode','addMenu','renameMenu','deleteMenu','reorder'].includes(action))return reply({error:'Unknown action'},400);
   const useSession=action!=='login'&&(action==='resume'||body.sessionToken!==undefined);
@@ -100,7 +103,11 @@ Deno.serve(async req=>{
   const name=typeof body.name==='string'?body.name.trim():'';
   if(action==='addMenu'||action==='renameMenu'){
    if(!name||name.length>160)return reply({error:'Enter a menu name of 1 to 160 characters.'},400);
-   const rows=action==='addMenu'?await db(menusTable,'POST',{name}):await db(`${menusTable}?id=eq.${body.id}`,'PATCH',{name});
+   const parentId=body.parentId??null;
+   if(action==='addMenu'&&parentId!==null&&(typeof parentId!=='string'||!uuid.test(parentId)))return reply({error:'Invalid parent menu.'},400);
+   const rows=action==='addMenu'
+    ?await db(menusTable,'POST',{name,parent_menu_id:parentId})
+    :await db(`${menusTable}?id=eq.${body.id}`,'PATCH',{name});
    return rows.length?reply(rows[0]):reply({error:'Menu no longer exists. Refresh the menus.'},404);
   }
   if(action==='delete'){const rows=await db(`aubreemenu_items_v1?id=eq.${body.id}`,'DELETE');return rows.length?reply({ok:true}):reply({error:'Item no longer exists. Refresh the menus.'},404)}
