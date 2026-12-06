@@ -94,8 +94,8 @@ main > nav {
 #admin {
   position: fixed;
   z-index: 1;
-  inset-inline-start: var(--page-gutter);
-  inset-block-end: var(--page-gutter);
+  inset-inline-start: calc(16px + env(safe-area-inset-left));
+  inset-block-end: calc(16px + env(safe-area-inset-bottom));
   font-size: .66rem;
 }
 .row-actions {
