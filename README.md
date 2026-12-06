@@ -12,7 +12,7 @@ Backend: Supabase project `fgomaujsdblpzxhnnqrg` (`bnaimitzvah`). This app exclu
 
 The passcode is verified in the Edge Function using a salted PBKDF2-SHA256 hash with 210,000 iterations stored in the admin table. The credential and hash are not committed to this repository. The entered passcode stays in page memory and is sent over HTTPS for each admin operation. Thirty failed attempts per IP in fifteen minutes are allowed. Database tables have RLS enabled and no browser-role privileges; only the Edge Function's service role can access them. Listing is public, and every write requires the app's own passcode. The Edge Function implements custom authentication, so platform JWT verification is disabled for it.
 
-The migrations create the tables and seed the five original subject menus. When deploying to a new backend, provision a separate random salt and PBKDF2 hash in `aubreemenu_admin_v1` through trusted server tooling. Never put the plaintext passcode or service role key in frontend code or source control.
+The migrations create the tables and seed the default subject menus. When deploying to a new backend, provision a separate random salt and PBKDF2 hash in `aubreemenu_admin_v1` through trusted server tooling. Never put the plaintext passcode or service role key in frontend code or source control.
 
 ## Local development
 
