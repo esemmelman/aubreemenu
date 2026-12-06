@@ -6,44 +6,51 @@
 }
 * { box-sizing: border-box; }
 body {
-  min-height: 100vh;
+  --page-gutter: clamp(.55rem, 4vw, 1.4rem);
+  min-height: 100svh;
   margin: 0;
-  padding: clamp(.55rem, 4vw, 1.4rem);
+  padding: var(--page-gutter);
   display: grid;
   place-items: center;
 }
 [hidden] { display: none !important; }
 .panel {
+  --panel-fill: #fffefa;
+  --title-size: min(1.65rem, 5.5cqi);
+  --title-inset: calc(max(44px, 1.15rem) + .2rem);
+  container-type: inline-size;
   width: min(100%, 1120px);
-  padding: clamp(.55rem, 4vw, 1.45rem);
-  background: #fffefa;
+  height: min(720px, calc(100svh - 2 * var(--page-gutter)));
+  padding: 0 var(--page-gutter) var(--page-gutter);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scroll-padding-top: 3rem;
+  background: var(--panel-fill);
   border: 1px solid #c3cfc4;
   border-top: .25rem solid #245844;
   border-radius: .65rem;
   box-shadow: 0 .3rem 1.3rem #18352b17;
 }
-.menu { container-type: inline-size; }
-.home-menu {
+.menu-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content max-content minmax(0, 1fr);
+  grid-template-columns: calc(var(--title-inset) - .2rem) minmax(0, 1fr);
+  column-gap: .2rem;
+  align-items: center;
+  padding-block: .5rem;
+  background: var(--panel-fill);
 }
 h1 {
-  font: 700 min(1.65rem, 6cqi)/1.15 Georgia, serif;
-  text-align: center;
+  grid-column: 2;
+  font: 700 var(--title-size)/1.15 Georgia, serif;
   overflow-wrap: anywhere;
-  margin: .35rem 0 .85rem;
-}
-.home-menu h1 {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  white-space: nowrap;
-}
-.home-menu h1 span:first-child { grid-column: 2; }
-.home-menu .menu-list, .home-menu #empty, .home-menu #add-entry { grid-column: 3 / -1; }
-.home-menu #add-entry { justify-self: start; }
-.menu-list {
   margin: 0;
+}
+.menu-list, #empty, #add-entry { margin-inline-start: var(--title-inset); }
+.menu-list {
+  margin-block: 0;
   padding: 0;
   list-style: none;
 }
@@ -58,15 +65,24 @@ h1 {
   flex: 1 1 7rem;
   min-width: 0;
   display: block;
-  padding: .42rem 0;
+  padding: .25rem 0;
+  min-height: 44px;
   border-radius: .32rem;
   color: #1a4c38;
-  font-weight: 700;
+  font: 700 var(--title-size)/1.15 Arial, Helvetica, sans-serif;
   overflow-wrap: anywhere;
   text-decoration: none;
 }
 .menu-list a:hover { background: #f0ede5; }
-.main-menu { display: inline-block; padding: .24rem 0; color: #1a4c38; text-decoration: none; }
+.main-menu {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  color: #1a4c38;
+  font-size: var(--title-size);
+  line-height: 1;
+  text-decoration: none;
+}
 #add-entry { margin-top: .5rem; }
 #empty, #status { overflow-wrap: anywhere; }
 #status:empty, dialog [role="alert"]:empty { display: none; }

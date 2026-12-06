@@ -1,8 +1,7 @@
 const API = 'https://fgomaujsdblpzxhnnqrg.supabase.co/functions/v1/aubreemenu-api';
 const $ = id => document.getElementById(id);
 const menuTitle = $('menu-title');
-const homeTitle = [...menuTitle.childNodes];
-const homeTitleLabel = menuTitle.getAttribute('aria-label');
+const homeTitle = menuTitle.textContent;
 let menus = [], passcode = '', editing = null, deleting = null;
 
 async function api(action, data = {}) {
@@ -47,14 +46,7 @@ function menuRow(entry, menu) {
 function render() {
   const menu = menus.find(entry => '#' + entry.id === location.hash);
   const entries = menu ? menu.items : menus;
-  menuTitle.closest('nav').classList.toggle('home-menu', !menu);
-  if (menu) {
-    menuTitle.textContent = menu.name;
-    menuTitle.removeAttribute('aria-label');
-  } else {
-    menuTitle.replaceChildren(...homeTitle);
-    menuTitle.setAttribute('aria-label', homeTitleLabel);
-  }
+  menuTitle.textContent = menu?.name || homeTitle;
   $('main-menu').hidden = !menu;
   $('menus').replaceChildren(...entries.map(entry => menuRow(entry, menu)));
   $('empty').hidden = entries.length > 0 || !loaded;
@@ -111,7 +103,8 @@ function confirmDelete(entry, isMenu) {
 
 window.addEventListener('hashchange', () => {
   render();
-  $('menu-title').focus();
+  menuTitle.closest('main').scrollTop = 0;
+  menuTitle.focus({preventScroll: true});
 });
 $('skip-menu').onclick = event => {
   event.preventDefault();
