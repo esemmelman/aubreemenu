@@ -69,7 +69,6 @@ main > nav {
   text-decoration: none;
 }
 .menu-list a:hover { background: #f0ede5; }
-.subject-links a { text-align: center; }
 .subject-links .row-actions { justify-content: center; }
 .back {
   grid-column: 1;
