@@ -103,7 +103,7 @@ function confirmDelete(entry, isMenu) {
 
 window.addEventListener('hashchange', () => {
   render();
-  menuTitle.closest('main').scrollTop = 0;
+  window.scrollTo(0, 0);
   menuTitle.focus({preventScroll: true});
 });
 $('skip-menu').onclick = event => {

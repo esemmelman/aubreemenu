@@ -1,21 +1,19 @@
 :root {
+  --page-fill: #fffefa;
   font: 28px/1.45 Arial, Helvetica, sans-serif;
   color: #18352b;
-  background: #f5f3ee;
+  background: var(--page-fill);
   color-scheme: light;
+  scrollbar-gutter: stable both-edges;
+  scroll-padding-top: 3rem;
 }
 * { box-sizing: border-box; }
 body {
-  --page-gutter: clamp(.55rem, 4vw, 1.4rem);
-  min-height: 100svh;
   margin: 0;
-  padding: var(--page-gutter);
-  display: grid;
-  place-items: center;
 }
 [hidden] { display: none !important; }
-.panel {
-  --panel-fill: #fffefa;
+main {
+  --page-gutter: clamp(.55rem, 4vw, 1.4rem);
   --title-size: min(1.65rem, 5.5cqi);
   --header-side: calc(44px + .2rem);
   container-type: inline-size;
@@ -25,19 +23,10 @@ body {
     fit-content(calc(100% - 2 * var(--header-side)))
     minmax(var(--header-side), 1fr);
   align-content: start;
-  width: min(100%, 1120px);
-  height: min(720px, calc(100svh - 2 * var(--page-gutter)));
+  min-height: 100svh;
   padding: 0 var(--page-gutter) var(--page-gutter);
-  overflow: auto;
-  scrollbar-gutter: stable both-edges;
-  scroll-padding-top: 3rem;
-  background: var(--panel-fill);
-  border: 1px solid #c3cfc4;
-  border-top: .25rem solid #245844;
-  border-radius: .65rem;
-  box-shadow: 0 .3rem 1.3rem #18352b17;
 }
-.panel:has(#main-menu[hidden]) { --header-side: 0px; }
+main:has(#main-menu[hidden]) { --header-side: 0px; }
 .menu-header {
   position: sticky;
   top: 0;
@@ -47,7 +36,7 @@ body {
   grid-template-columns: subgrid;
   align-items: center;
   padding-block: .5rem;
-  background: var(--panel-fill);
+  background: var(--page-fill);
 }
 h1 {
   grid-column: 2;
@@ -58,7 +47,7 @@ h1 {
   text-underline-offset: .1em;
   margin: 0;
 }
-.panel > nav { grid-column: 2 / -1; min-width: 0; }
+main > nav { grid-column: 2 / -1; min-width: 0; }
 #status, .toolbar { grid-column: 1 / -1; }
 .menu-list {
   margin-block: 0;
@@ -152,6 +141,7 @@ dialog input {
 dialog [role="alert"] { color: #9b2424; }
 .skip {
   position: fixed;
+  z-index: 2;
   left: .5rem;
   top: .5rem;
   transform: translateY(-200%);
