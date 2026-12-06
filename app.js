@@ -47,11 +47,10 @@ function render() {
   const menu = menus.find(entry => '#' + entry.id === location.hash);
   const entries = menu ? menu.items : menus;
   menuTitle.textContent = menu?.name || homeTitle;
+  $('menus').classList.toggle('subject-links', Boolean(menu));
   $('menus').replaceChildren(...entries.map(entry => menuRow(entry, menu)));
   $('empty').hidden = entries.length > 0 || !loaded;
   $('empty').textContent = menu ? 'No links in this menu yet.' : 'No menus yet.';
-  $('admin').textContent = passcode ? 'Lock admin' : 'Admin';
-  $('change-passcode').hidden = !passcode;
   $('add-entry').hidden = !passcode || !loaded;
   $('add-entry').textContent = menu ? 'Add item' : 'Add menu';
   $('add-entry').onclick = () => editEntry(menu);
@@ -59,16 +58,13 @@ function render() {
 
 let loaded = false;
 async function refresh() {
-  $('refresh').disabled = true;
   try {
     menus = await api('listMenus');
     loaded = true;
     $('status').textContent = '';
     render();
   } catch (error) {
-    $('status').textContent = `Could not load menus. ${error.message}`;
-  } finally {
-    $('refresh').disabled = false;
+    $('status').textContent = `Could not load menus. ${error.message} Reload the page to try again.`;
   }
 }
 
@@ -116,11 +112,27 @@ $('skip-menu').onclick = event => {
   event.preventDefault();
   $('menu-title').focus();
 };
-$('admin').onclick=()=>{if(passcode){passcode='';render();$('status').textContent='Admin editing is locked.'}else{$('passcode').value='';$('login-error').textContent='';$('login').showModal();$('passcode').focus()}};
+$('admin').onclick = () => {
+  if (passcode) {
+    $('admin-options').showModal();
+    return;
+  }
+  $('passcode').value = '';
+  $('login-error').textContent = '';
+  $('login').showModal();
+  $('passcode').focus();
+};
+$('lock-admin').onclick = () => {
+  passcode = '';
+  $('admin-options').close();
+  render();
+  $('status').textContent = 'Admin editing is locked.';
+};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());
 async function submit(event,errorId,work){event.preventDefault();const b=event.submitter;b.disabled=true;$(errorId).textContent='';try{await work()}catch(e){$(errorId).textContent=e.message}finally{b.disabled=false}}
 $('login-form').onsubmit=e=>submit(e,'login-error',async()=>{passcode=$('passcode').value;try{await api('login')}catch(err){passcode='';throw err}finally{$('passcode').value=''}$('login').close();render();$('status').textContent='Admin editing is unlocked. Lock admin when finished.'});
 $('change-passcode').onclick=()=>{
+  $('admin-options').close();
   $('change-passcode-error').textContent='';
   $('passcode-dialog').showModal();
 };
@@ -165,7 +177,8 @@ $('delete-form').onsubmit = event => submit(event, 'delete-error', async () => {
   await refresh();
   $('menu-title').focus();
 });
-$('refresh').onclick=refresh;
-try{const size=localStorage.getItem('aubreemenu-text-size');if(['28','34','42'].includes(size)){$('text-size').value=size;document.documentElement.style.fontSize=`${size}px`}}catch{}
-$('text-size').onchange=e=>{document.documentElement.style.fontSize=`${e.target.value}px`;try{localStorage.setItem('aubreemenu-text-size',e.target.value)}catch{}};
+try {
+  const size = localStorage.getItem('aubreemenu-text-size');
+  if (['28', '34', '42'].includes(size)) document.documentElement.style.fontSize = `${size}px`;
+} catch {}
 refresh();

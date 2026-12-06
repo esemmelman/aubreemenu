@@ -19,7 +19,7 @@ main {
   display: grid;
   align-content: start;
   min-height: 100svh;
-  padding: 0 var(--page-gutter) var(--page-gutter);
+  padding: 0 var(--page-gutter) calc(max(44px, 1.5rem) + 2 * var(--page-gutter));
 }
 .menu-header {
   position: sticky;
@@ -65,6 +65,8 @@ main > nav {
   text-decoration: none;
 }
 .menu-list a:hover { background: #f0ede5; }
+.subject-links a { text-align: center; }
+.subject-links .row-actions { justify-content: center; }
 .back {
   grid-column: 1;
   grid-row: 1;
@@ -83,19 +85,19 @@ main > nav {
 #add-entry { justify-self: center; margin-top: .5rem; }
 #empty, #status { overflow-wrap: anywhere; }
 #status:empty, dialog [role="alert"]:empty { display: none; }
-.toolbar, .row-actions, .actions {
+.row-actions, .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: .3rem;
 }
-.toolbar {
-  margin-top: .9rem;
-  padding-top: .65rem;
-  border-top: 1px solid #c7d8cb;
+#admin {
+  position: fixed;
+  z-index: 1;
+  inset-inline-start: var(--page-gutter);
+  inset-block-end: var(--page-gutter);
   font-size: .66rem;
 }
-.toolbar label { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem; }
 .row-actions {
   contain: inline-size;
   font-size: .66rem;

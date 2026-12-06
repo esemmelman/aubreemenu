@@ -85,8 +85,10 @@ test('admin can create, rename and delete menus and their links', async ({page})
 
 test('admin can change passcode, lock editing and keep text size', async ({page}) => {
   await mockMenus(page);
+  await page.addInitScript(() => localStorage.setItem('aubreemenu-text-size', '42'));
   await page.goto('/');
   await unlock(page, 'test-only');
+  await page.getByRole('button', {name: 'Admin', exact: true}).click();
   await page.getByRole('button', {name: 'Change passcode'}).click();
   await expect(page.getByLabel('Current passcode', {exact: true})).toHaveCount(0);
   await page.getByLabel('New passcode', {exact: true}).fill('updated-test-only');
@@ -96,7 +98,7 @@ test('admin can change passcode, lock editing and keep text size', async ({page}
   await page.getByLabel('Confirm new passcode', {exact: true}).fill('updated-test-only');
   await page.getByRole('button', {name: 'Save passcode'}).click();
   await expect(page.getByRole('status')).toHaveText('Admin passcode changed.');
-  await page.getByLabel('Text size').selectOption('42');
+  await page.getByRole('button', {name: 'Admin', exact: true}).click();
   await page.getByRole('button', {name: 'Lock admin'}).click();
   await expect(page.getByRole('button', {name: 'Add menu'})).toBeHidden();
   await page.setViewportSize({width: 390, height: 844});
@@ -114,7 +116,7 @@ test('network errors provide a retry path', async ({page}) => {
   await page.route('**/functions/v1/aubreemenu-api', route => route.abort());
   await page.goto('/');
   await expect(page.getByRole('status')).toContainText('Could not load menus');
-  await expect(page.getByRole('button', {name: 'Refresh menus'})).toBeEnabled();
+  await expect(page.getByRole('status')).toContainText('Reload the page to try again.');
 });
 
 test('mobile taps open a menu and navigate to a link', async ({page}) => {

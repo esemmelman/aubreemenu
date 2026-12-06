@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#183d35"><title>Aubree's Learning Menu</title><link rel="stylesheet" href="style.css?v=1.1.6"></head>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#183d35"><title>Aubree's Learning Menu</title><link rel="stylesheet" href="style.css?v=1.1.7"></head>
 <body>
 <a class="skip" id="skip-menu" href="#menu-title">Skip to menu</a>
 <main>
@@ -13,14 +13,17 @@
   </nav>
   <button id="add-entry" class="primary" type="button" hidden>Add menu</button>
   <p id="status" role="status">Loading your menus…</p>
-  <div class="toolbar">
-    <label for="text-size">Text size <select id="text-size"><option value="28">Large</option><option value="34">Extra large</option><option value="42">Largest</option></select></label>
-    <button id="refresh" type="button">Refresh menus</button>
-    <button id="admin" type="button">Admin</button>
-    <button id="change-passcode" type="button" hidden>Change passcode</button>
-  </div>
+  <button id="admin" type="button">Admin</button>
 </main>
 <dialog id="login" aria-labelledby="login-title"><form id="login-form"><h2 id="login-title">Admin access</h2><label for="passcode">Passcode</label><input id="passcode" type="password" autocomplete="current-password" required maxlength="100"><p id="login-error" role="alert"></p><div class="actions"><button type="button" data-close="login">Cancel</button><button class="primary" type="submit">Unlock editing</button></div></form></dialog>
+<dialog id="admin-options" aria-labelledby="admin-title">
+  <h2 id="admin-title">Admin</h2>
+  <div class="actions">
+    <button id="change-passcode" type="button">Change passcode</button>
+    <button id="lock-admin" type="button">Lock admin</button>
+    <button type="button" data-close="admin-options">Close</button>
+  </div>
+</dialog>
 <dialog id="passcode-dialog" aria-labelledby="passcode-title">
 <form id="change-passcode-form">
 <h2 id="passcode-title">Change passcode</h2>
@@ -32,4 +35,4 @@
 <div class="actions"><button id="cancel-passcode-change" type="button" data-close="passcode-dialog">Cancel</button><button class="primary" type="submit">Save passcode</button></div>
 </form></dialog>
 <dialog id="editor" aria-labelledby="editor-title"><form id="item-form"><h2 id="editor-title">Add item</h2><label id="name-label" for="item-name">Item name</label><input id="item-name" required maxlength="160"><div id="url-field"><label for="item-url">URL</label><input id="item-url" type="url" required maxlength="2048" placeholder="https://example.com"></div><p id="edit-error" role="alert"></p><div class="actions"><button type="button" data-close="editor">Cancel</button><button class="primary" id="save-entry" type="submit">Save item</button></div></form></dialog>
-<dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description"><form id="delete-form"><h2 id="delete-title">Delete item?</h2><p id="delete-description"></p><p id="delete-error" role="alert"></p><div class="actions"><button type="button" data-close="delete-dialog" autofocus>Cancel</button><button class="danger" id="delete-confirm" type="submit">Delete item</button></div></form></dialog><script type="module" src="app.js?v=1.1.6"></script></body></html>
+<dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description"><form id="delete-form"><h2 id="delete-title">Delete item?</h2><p id="delete-description"></p><p id="delete-error" role="alert"></p><div class="actions"><button type="button" data-close="delete-dialog" autofocus>Cancel</button><button class="danger" id="delete-confirm" type="submit">Delete item</button></div></form></dialog><script type="module" src="app.js?v=1.1.7"></script></body></html>
