@@ -17,13 +17,19 @@ body {
 .panel {
   --panel-fill: #fffefa;
   --title-size: min(1.65rem, 5.5cqi);
-  --title-inset: calc(max(44px, 1.15rem) + .2rem);
+  --header-side: calc(44px + .2rem);
   container-type: inline-size;
+  display: grid;
+  grid-template-columns:
+    minmax(var(--header-side), 1fr)
+    fit-content(calc(100% - 2 * var(--header-side)))
+    minmax(var(--header-side), 1fr);
+  align-content: start;
   width: min(100%, 1120px);
   height: min(720px, calc(100svh - 2 * var(--page-gutter)));
   padding: 0 var(--page-gutter) var(--page-gutter);
   overflow: auto;
-  scrollbar-gutter: stable;
+  scrollbar-gutter: stable both-edges;
   scroll-padding-top: 3rem;
   background: var(--panel-fill);
   border: 1px solid #c3cfc4;
@@ -31,13 +37,14 @@ body {
   border-radius: .65rem;
   box-shadow: 0 .3rem 1.3rem #18352b17;
 }
+.panel:has(#main-menu[hidden]) { --header-side: 0px; }
 .menu-header {
   position: sticky;
   top: 0;
   z-index: 1;
   display: grid;
-  grid-template-columns: calc(var(--title-inset) - .2rem) minmax(0, 1fr);
-  column-gap: .2rem;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
   padding-block: .5rem;
   background: var(--panel-fill);
@@ -46,9 +53,13 @@ h1 {
   grid-column: 2;
   font: 700 var(--title-size)/1.15 Georgia, serif;
   overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-thickness: .06em;
+  text-underline-offset: .1em;
   margin: 0;
 }
-.menu-list, #empty, #add-entry { margin-inline-start: var(--title-inset); }
+.panel > nav { grid-column: 2 / -1; min-width: 0; }
+#status, .toolbar { grid-column: 1 / -1; }
 .menu-list {
   margin-block: 0;
   padding: 0;
@@ -75,8 +86,12 @@ h1 {
 }
 .menu-list a:hover { background: #f0ede5; }
 .main-menu {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
   display: grid;
   place-items: center;
+  width: 44px;
   min-height: 44px;
   color: #1a4c38;
   font-size: var(--title-size);
