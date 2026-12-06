@@ -51,6 +51,7 @@ main > nav {
   padding: 0;
   list-style: none;
 }
+.menu-list:not(:empty) { margin-block-start: .5rem; }
 .menu-list li {
   position: relative;
   padding: .22rem 0;
