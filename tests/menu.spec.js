@@ -8,11 +8,19 @@ async function mockMenus(page) {
     {id: 'english', name: 'English', items: []}
   ];
   let passcode = 'test-only';
+  let activeToken = '';
   await page.route('**/functions/v1/aubreemenu-api', async route => {
     const body = route.request().postDataJSON();
     if (body.action === 'listMenus') return route.fulfill({json: menus});
-    if (body.passcode !== passcode) {
-      return route.fulfill({status: 401, json: {error: 'Incorrect passcode.'}});
+    if (body.action === 'login') {
+      if (body.passcode !== passcode) {
+        return route.fulfill({status: 401, json: {error: 'Incorrect passcode.'}});
+      }
+      activeToken = 'mock-admin-session';
+      return route.fulfill({json: {ok: true, sessionToken: activeToken}});
+    }
+    if (!activeToken || body.sessionToken !== activeToken) {
+      return route.fulfill({status: 401, json: {error: 'Admin session expired.'}});
     }
     if (body.action === 'changePasscode') passcode = body.newPasscode;
     if (body.action === 'reorder') {
@@ -36,6 +44,7 @@ async function mockMenus(page) {
     }
     await route.fulfill({json: {ok: true}});
   });
+  return () => { activeToken = ''; };
 }
 
 async function unlock(page, passcode) {
@@ -88,8 +97,8 @@ test('admin can create, rename and delete menus and their links', async ({page})
   await expect(page.getByRole('link', {name: 'Spanish'})).toBeVisible();
 });
 
-test('admin can change passcode, lock editing and keep text size', async ({page}) => {
-  await mockMenus(page);
+test('Admin remembers this browser until its session expires', async ({page, browser}) => {
+  const expireSession = await mockMenus(page);
   await page.addInitScript(() => localStorage.setItem('aubreemenu-text-size', '42'));
   await page.goto('/');
   await unlock(page, 'test-only');
@@ -106,11 +115,33 @@ test('admin can change passcode, lock editing and keep text size', async ({page}
   await page.getByRole('button', {name: 'Admin', exact: true}).click();
   await page.getByRole('button', {name: 'Lock admin'}).click();
   await expect(page.getByRole('button', {name: 'Add menu'})).toBeHidden();
+  await page.getByRole('button', {name: 'Admin', exact: true}).click();
+  await expect(page.getByRole('button', {name: 'Add menu'})).toBeVisible();
   await page.setViewportSize({width: 390, height: 844});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.reload();
   await expect(page.locator('html')).toHaveCSS('font-size', '42px');
-  await unlock(page, 'test-only');
+  await page.getByRole('button', {name: 'Admin', exact: true}).click();
+  await expect(page.getByRole('button', {name: 'Add menu'})).toBeVisible();
+  await expect(page.getByRole('dialog', {name: 'Admin access'})).toBeHidden();
+
+  const otherBrowser = await browser.newContext();
+  try {
+    const otherPage = await otherBrowser.newPage();
+    await mockMenus(otherPage);
+    await otherPage.goto(page.url());
+    await otherPage.getByRole('button', {name: 'Admin', exact: true}).click();
+    await expect(otherPage.getByRole('dialog', {name: 'Admin access'})).toBeVisible();
+  } finally {
+    await otherBrowser.close();
+  }
+
+  expireSession();
+  await page.reload();
+  await page.getByRole('button', {name: 'Admin', exact: true}).click();
+  await expect(page.getByRole('dialog', {name: 'Admin access'})).toBeVisible();
+  await page.getByLabel('Passcode', {exact: true}).fill('test-only');
+  await page.getByRole('button', {name: 'Unlock editing'}).click();
   await expect(page.getByRole('alert').filter({hasText: 'Incorrect passcode.'})).toBeVisible();
   await page.getByLabel('Passcode', {exact: true}).fill('updated-test-only');
   await page.getByRole('button', {name: 'Unlock editing'}).click();

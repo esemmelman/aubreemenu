@@ -2,11 +2,15 @@ const API = 'https://fgomaujsdblpzxhnnqrg.supabase.co/functions/v1/aubreemenu-ap
 const $ = id => document.getElementById(id);
 const menuTitle = $('menu-title');
 const homeTitle = menuTitle.textContent;
-let menus = [], passcode = '', editing = null, deleting = null;
+const adminSessionKey = 'aubreemenu-admin-session';
+let menus = [], adminUnlocked = false, editing = null, deleting = null;
+let sessionToken = '';
+try { sessionToken = localStorage.getItem(adminSessionKey) || ''; } catch {}
 let savingOrder = false;
 
 async function api(action, data = {}) {
-  const payload = action === 'listMenus' ? {action} : {action, ...data, passcode};
+  const token = action === 'listMenus' || action === 'login' ? '' : sessionToken;
+  const payload = token ? {action, ...data, sessionToken: token} : {action, ...data};
   const response = await fetch(API, {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
@@ -14,7 +18,18 @@ async function api(action, data = {}) {
     signal: AbortSignal.timeout(20000)
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Unable to complete this request. Please try again.');
+  if (!response.ok) {
+    if (response.status === 401 && token && token === sessionToken) {
+      try {
+        if (localStorage.getItem(adminSessionKey) === token) localStorage.removeItem(adminSessionKey);
+      } catch {}
+      sessionToken = '';
+      adminUnlocked = false;
+      render();
+    }
+    throw Object.assign(new Error(result.error || 'Unable to complete this request. Please try again.'),
+      {status: response.status});
+  }
   return result;
 }
 
@@ -33,7 +48,7 @@ function menuRow(entry, menu, entries) {
   link.textContent = entry.name;
   link.href = menu ? entry.url : '#' + entry.id;
   row.append(link);
-  if (passcode) {
+  if (adminUnlocked) {
     const actions = document.createElement('div');
     actions.className = 'row-actions';
     const edit = menu ? () => editEntry(menu, entry) : () => editEntry(null, entry);
@@ -102,7 +117,7 @@ function reorderHandle(row, entry, menu, entries) {
 }
 
 async function saveOrder(entries, menu, from, to) {
-  if (savingOrder || !passcode || to < 0 || to >= entries.length || from === to) return;
+  if (savingOrder || !adminUnlocked || to < 0 || to >= entries.length || from === to) return;
   const reordered = [...entries];
   const [moved] = reordered.splice(from, 1);
   reordered.splice(to, 0, moved);
@@ -136,7 +151,7 @@ function render() {
   $('menus').replaceChildren(...entries.map(entry => menuRow(entry, menu, entries)));
   $('empty').hidden = entries.length > 0 || !loaded;
   $('empty').textContent = menu ? 'No links in this menu yet.' : 'No menus yet.';
-  $('add-entry').hidden = !passcode || !loaded;
+  $('add-entry').hidden = !adminUnlocked || !loaded;
   $('add-entry').textContent = menu ? 'Add item' : 'Add menu';
   $('add-entry').onclick = () => editEntry(menu);
 }
@@ -197,25 +212,55 @@ $('skip-menu').onclick = event => {
   event.preventDefault();
   $('menu-title').focus();
 };
-$('admin').onclick = () => {
-  if (passcode) {
-    $('admin-options').showModal();
-    return;
-  }
+function promptForPasscode() {
   $('passcode').value = '';
   $('login-error').textContent = '';
   $('login').showModal();
   $('passcode').focus();
+}
+function unlockAdmin() {
+  adminUnlocked = true;
+  render();
+  $('status').textContent = 'Admin editing is unlocked.';
+}
+$('admin').onclick = async () => {
+  if (adminUnlocked) {
+    $('admin-options').showModal();
+    return;
+  }
+  if (!sessionToken) {
+    promptForPasscode();
+    return;
+  }
+  $('admin').disabled = true;
+  try {
+    await api('resume');
+    unlockAdmin();
+  } catch (error) {
+    if (error.status === 401) promptForPasscode();
+    else $('status').textContent = `Could not unlock Admin. ${error.message}`;
+  } finally {
+    $('admin').disabled = false;
+  }
 };
 $('lock-admin').onclick = () => {
-  passcode = '';
+  adminUnlocked = false;
   $('admin-options').close();
   render();
   $('status').textContent = 'Admin editing is locked.';
 };
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());
 async function submit(event,errorId,work){event.preventDefault();const b=event.submitter;b.disabled=true;$(errorId).textContent='';try{await work()}catch(e){$(errorId).textContent=e.message}finally{b.disabled=false}}
-$('login-form').onsubmit=e=>submit(e,'login-error',async()=>{passcode=$('passcode').value;try{await api('login')}catch(err){passcode='';throw err}finally{$('passcode').value=''}$('login').close();render();$('status').textContent='Admin editing is unlocked. Lock admin when finished.'});
+$('login-form').onsubmit = event => submit(event, 'login-error', async () => {
+  const passcode = $('passcode').value;
+  $('passcode').value = '';
+  const result = await api('login', {passcode});
+  if (!result.sessionToken) throw Error('Could not start an admin session. Please try again.');
+  sessionToken = result.sessionToken;
+  try { localStorage.setItem(adminSessionKey, sessionToken); } catch {}
+  $('login').close();
+  unlockAdmin();
+});
 $('change-passcode').onclick=()=>{
   $('admin-options').close();
   $('change-passcode-error').textContent='';
@@ -232,7 +277,6 @@ $('change-passcode-form').onsubmit=e=>submit(e,'change-passcode-error',async()=>
   cancel.disabled=true;
   try{
     await api('changePasscode',{newPasscode});
-    passcode=newPasscode;
     $('passcode-dialog').close();
     $('status').textContent='Admin passcode changed.';
   }finally{

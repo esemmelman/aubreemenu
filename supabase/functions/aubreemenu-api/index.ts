@@ -2,10 +2,14 @@ const headers = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers
 const encoder = new TextEncoder();
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const menusTable = 'aubreemenu_menus_v1';
+const sessionsTable = 'aubreemenu_admin_sessions_v1';
+const tokenFormat = /^[0-9a-f]{64}$/;
 class DatabaseError extends Error {
  constructor(readonly code: string | undefined) { super('Database request failed'); }
 }
 const hex = (buffer: ArrayBuffer) => Array.from(new Uint8Array(buffer), b=>b.toString(16).padStart(2,'0')).join('');
+const digest = async (value: string) => hex(await crypto.subtle.digest('SHA-256',encoder.encode(value)));
+const randomHex = () => hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
 async function hashPasscode(passcode: string, salt: string) {
  const material=await crypto.subtle.importKey('raw',encoder.encode(passcode),'PBKDF2',false,['deriveBits']);
  return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:encoder.encode(salt),iterations:210000,hash:'SHA-256'},material,256));
@@ -32,19 +36,41 @@ Deno.serve(async req=>{
   if(action==='listMenus'){
    return reply(await db(`${menusTable}?select=id,name,items:aubreemenu_items_v1(id,name,url)&order=sort_order.asc.nullslast,position.asc&items.order=sort_order.asc.nullslast,name.asc,id.asc`));
   }
-  if(!['login','add','update','delete','changePasscode','addMenu','renameMenu','deleteMenu','reorder'].includes(action))return reply({error:'Unknown action'},400);
-  if(typeof body.passcode!=='string'||!body.passcode||body.passcode.length>100)return reply({error:'Admin passcode required'},401);
-  const ip=req.headers.get('x-forwarded-for')?.split(',')[0].trim()||'unknown';
-  const rateKey=hex(await crypto.subtle.digest('SHA-256',encoder.encode(`aubreemenu:${ip}`)));
-  if(!await db('rpc/aubreemenu_check_rate_v1','POST',{p_key:rateKey}))return reply({error:'Too many attempts. Please wait 15 minutes.'},429);
+  if(!['login','resume','add','update','delete','changePasscode','addMenu','renameMenu','deleteMenu','reorder'].includes(action))return reply({error:'Unknown action'},400);
+  const useSession=action!=='login'&&(action==='resume'||body.sessionToken!==undefined);
+  let sessionHash: string | null=null;
+  let rateKey: string | undefined;
+  if(useSession){
+   if(typeof body.sessionToken!=='string'||!tokenFormat.test(body.sessionToken)){
+    return reply({error:'Admin session expired. Enter your passcode again.'},401);
+   }
+   sessionHash=await digest(body.sessionToken);
+  }else{
+   if(typeof body.passcode!=='string'||!body.passcode||body.passcode.length>100)return reply({error:'Admin passcode required'},401);
+   const ip=req.headers.get('x-forwarded-for')?.split(',')[0].trim()||'unknown';
+   rateKey=await digest(`aubreemenu:${ip}`);
+   if(!await db('rpc/aubreemenu_check_rate_v1','POST',{p_key:rateKey}))return reply({error:'Too many attempts. Please wait 15 minutes.'},429);
+  }
   const [config]=await db('aubreemenu_admin_v1?id=eq.1&select=salt,hash');
   if(!config)throw Error('Admin is not configured');
-  const hash=await hashPasscode(body.passcode,config.salt);
-  let difference=hash.length^config.hash.length;for(let i=0;i<hash.length;i++)difference|=hash.charCodeAt(i)^config.hash.charCodeAt(i);
-  if(difference)return reply({error:'Incorrect passcode.'},401);
-  // Successful authentication clears this caller's failed-attempt counter.
-  await db(`aubreemenu_attempts_v1?key=eq.${rateKey}`,'DELETE');
-  if(action==='login')return reply({ok:true});
+  if(sessionHash){
+   const [session]=await db(`${sessionsTable}?token_hash=eq.${sessionHash}&select=credential_salt,expires_at`);
+   if(!session||session.credential_salt!==config.salt||!(Date.parse(session.expires_at)>Date.now())){
+    return reply({error:'Admin session expired. Enter your passcode again.'},401);
+   }
+  }else{
+   const hash=await hashPasscode(body.passcode,config.salt);
+   let difference=hash.length^config.hash.length;for(let i=0;i<hash.length;i++)difference|=hash.charCodeAt(i)^config.hash.charCodeAt(i);
+   if(difference)return reply({error:'Incorrect passcode.'},401);
+   await db(`aubreemenu_attempts_v1?key=eq.${rateKey}`,'DELETE');
+  }
+  if(action==='login'){
+   const sessionToken=randomHex();
+   await db(`${sessionsTable}?expires_at=lt.now`,'DELETE');
+   await db(sessionsTable,'POST',{token_hash:await digest(sessionToken),credential_salt:config.salt});
+   return reply({ok:true,sessionToken});
+  }
+  if(action==='resume')return reply({ok:true});
   if(action==='reorder'){
    const {menuId,ids}=body;
    if((menuId!==null&&(typeof menuId!=='string'||!uuid.test(menuId)))
@@ -58,11 +84,13 @@ Deno.serve(async req=>{
   if(action==='changePasscode'){
    const {newPasscode}=body;
    if(typeof newPasscode!=='string'||!newPasscode.trim()||newPasscode.length>100)return reply({error:'Enter a new passcode of 1 to 100 characters.'},400);
-   if(newPasscode===body.passcode)return reply({error:'Enter a different new passcode.'},400);
-   const salt=hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
+   if(await hashPasscode(newPasscode,config.salt)===config.hash)return reply({error:'Enter a different new passcode.'},400);
+   const salt=randomHex();
    const newHash=await hashPasscode(newPasscode,salt);
-   const rows=await db(`aubreemenu_admin_v1?id=eq.1&hash=eq.${hash}&select=id`,'PATCH',{salt,hash:newHash});
-   return rows.length?reply({ok:true}):reply({error:'The passcode changed. Use the current passcode and try again.'},409);
+   const changed=await db('rpc/aubreemenu_rotate_passcode_v1','POST',{
+    p_old_hash:config.hash,p_salt:salt,p_hash:newHash,p_session_hash:sessionHash
+   });
+   return changed?reply({ok:true}):reply({error:'The passcode changed. Use the current passcode and try again.'},409);
   }
   if(action!=='add'&&action!=='addMenu'&&(typeof body.id!=='string'||!uuid.test(body.id)))return reply({error:'Invalid selection.'},400);
   if(action==='deleteMenu'){
