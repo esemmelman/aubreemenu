@@ -24,15 +24,15 @@ Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  try{
-  const raw=await req.text();if(raw.length>8192)return reply({error:'Request too large'},413);
+  const raw=await req.text();if(raw.length>48000)return reply({error:'Request too large'},413);
   let body;try{body=JSON.parse(raw)}catch{return reply({error:'Invalid request'},400)}
   if(!body || typeof body!=='object')return reply({error:'Invalid request'},400);
   const {action}=body;
   if(action==='list')return reply(await db('aubreemenu_items_v1?select=id,subject,name,url&order=name.asc'));
   if(action==='listMenus'){
-   return reply(await db(`${menusTable}?select=id,name,items:aubreemenu_items_v1(id,name,url)&order=position.asc&items.order=name.asc,id.asc`));
+   return reply(await db(`${menusTable}?select=id,name,items:aubreemenu_items_v1(id,name,url)&order=sort_order.asc.nullslast,position.asc&items.order=sort_order.asc.nullslast,name.asc,id.asc`));
   }
-  if(!['login','add','update','delete','changePasscode','addMenu','renameMenu','deleteMenu'].includes(action))return reply({error:'Unknown action'},400);
+  if(!['login','add','update','delete','changePasscode','addMenu','renameMenu','deleteMenu','reorder'].includes(action))return reply({error:'Unknown action'},400);
   if(typeof body.passcode!=='string'||!body.passcode||body.passcode.length>100)return reply({error:'Admin passcode required'},401);
   const ip=req.headers.get('x-forwarded-for')?.split(',')[0].trim()||'unknown';
   const rateKey=hex(await crypto.subtle.digest('SHA-256',encoder.encode(`aubreemenu:${ip}`)));
@@ -45,6 +45,16 @@ Deno.serve(async req=>{
   // Successful authentication clears this caller's failed-attempt counter.
   await db(`aubreemenu_attempts_v1?key=eq.${rateKey}`,'DELETE');
   if(action==='login')return reply({ok:true});
+  if(action==='reorder'){
+   const {menuId,ids}=body;
+   if((menuId!==null&&(typeof menuId!=='string'||!uuid.test(menuId)))
+      ||!Array.isArray(ids)||ids.length<2||ids.length>1000
+      ||ids.some(id=>typeof id!=='string'||!uuid.test(id))){
+    return reply({error:'Invalid menu order.'},400);
+   }
+   const saved=await db('rpc/aubreemenu_reorder_v1','POST',{p_menu_id:menuId,p_ids:ids});
+   return saved?reply({ok:true}):reply({error:'The menu contents changed. Reload the page and try again.'},409);
+  }
   if(action==='changePasscode'){
    const {newPasscode}=body;
    if(typeof newPasscode!=='string'||!newPasscode.trim()||newPasscode.length>100)return reply({error:'Enter a new passcode of 1 to 100 characters.'},400);

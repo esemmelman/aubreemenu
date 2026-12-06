@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const menuTitle = $('menu-title');
 const homeTitle = menuTitle.textContent;
 let menus = [], passcode = '', editing = null, deleting = null;
+let savingOrder = false;
 
 async function api(action, data = {}) {
   const payload = action === 'listMenus' ? {action} : {action, ...data, passcode};
@@ -26,7 +27,7 @@ function button(label, entry, onClick) {
   return control;
 }
 
-function menuRow(entry, menu) {
+function menuRow(entry, menu, entries) {
   const row = document.createElement('li');
   const link = document.createElement('a');
   link.textContent = entry.name;
@@ -36,6 +37,7 @@ function menuRow(entry, menu) {
     const actions = document.createElement('div');
     actions.className = 'row-actions';
     const edit = menu ? () => editEntry(menu, entry) : () => editEntry(null, entry);
+    if (entries.length > 1) actions.append(reorderHandle(row, entry, menu, entries));
     actions.append(button(menu ? 'Edit' : 'Rename', entry, edit),
       button('Delete', entry, () => confirmDelete(entry, !menu)));
     row.append(actions);
@@ -43,12 +45,95 @@ function menuRow(entry, menu) {
   return row;
 }
 
+function reorderHandle(row, entry, menu, entries) {
+  const handle = document.createElement('button');
+  handle.type = 'button';
+  handle.className = 'reorder-handle';
+  handle.textContent = '⠿';
+  handle.setAttribute('aria-label', `Reorder ${entry.name}`);
+  handle.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
+  handle.title = 'Drag to reorder or use the Up and Down arrow keys';
+  handle.disabled = savingOrder;
+
+  let drag = null;
+  function clearDropTarget() {
+    drag?.target?.classList.remove('drop-before', 'drop-after');
+  }
+
+  handle.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0 || savingOrder) return;
+    handle.focus({preventScroll: true});
+    handle.setPointerCapture(event.pointerId);
+    drag = {pointerId: event.pointerId, startY: event.clientY, target: null, after: false};
+  };
+  handle.onpointermove = event => {
+    if (drag?.pointerId !== event.pointerId || Math.abs(event.clientY - drag.startY) < 4 && !drag.target) return;
+    clearDropTarget();
+    const list = row.parentElement;
+    const pointedRow = document.elementFromPoint(event.clientX, event.clientY)?.closest('li');
+    drag.target = pointedRow?.parentElement === list && pointedRow !== row ? pointedRow : null;
+    if (!drag.target) return;
+    const bounds = drag.target.getBoundingClientRect();
+    drag.after = event.clientY >= bounds.top + bounds.height / 2;
+    drag.target.classList.add(drag.after ? 'drop-after' : 'drop-before');
+  };
+  handle.onpointerup = event => {
+    if (drag?.pointerId !== event.pointerId) return;
+    const {target, after} = drag;
+    clearDropTarget();
+    drag = null;
+    if (!target) return;
+    const rows = [...row.parentElement.children];
+    const from = rows.indexOf(row);
+    const boundary = rows.indexOf(target) + Number(after);
+    saveOrder(entries, menu, from, boundary - Number(from < boundary));
+  };
+  handle.onlostpointercapture = () => {
+    clearDropTarget();
+    drag = null;
+  };
+  handle.onkeydown = event => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    const from = entries.indexOf(entry);
+    saveOrder(entries, menu, from, from + (event.key === 'ArrowUp' ? -1 : 1));
+  };
+  return handle;
+}
+
+async function saveOrder(entries, menu, from, to) {
+  if (savingOrder || !passcode || to < 0 || to >= entries.length || from === to) return;
+  const reordered = [...entries];
+  const [moved] = reordered.splice(from, 1);
+  reordered.splice(to, 0, moved);
+  const page = location.hash;
+  savingOrder = true;
+  $('menus').setAttribute('aria-busy', 'true');
+  $('status').textContent = 'Saving order…';
+  let focusIndex = from;
+  try {
+    await api('reorder', {menuId: menu?.id ?? null, ids: reordered.map(entry => entry.id)});
+    entries.splice(0, entries.length, ...reordered);
+    focusIndex = to;
+    $('status').textContent = `${moved.name} moved to position ${to + 1} of ${entries.length}.`;
+  } catch (error) {
+    $('status').textContent = `Could not save order. ${error.message}`;
+  } finally {
+    savingOrder = false;
+    $('menus').removeAttribute('aria-busy');
+    render();
+    if (location.hash === page) {
+      $('menus').children[focusIndex]?.querySelector('.reorder-handle')?.focus({preventScroll: true});
+    }
+  }
+}
+
 function render() {
   const menu = menus.find(entry => '#' + entry.id === location.hash);
   const entries = menu ? menu.items : menus;
   menuTitle.textContent = menu?.name || homeTitle;
   $('menus').classList.toggle('subject-links', Boolean(menu));
-  $('menus').replaceChildren(...entries.map(entry => menuRow(entry, menu)));
+  $('menus').replaceChildren(...entries.map(entry => menuRow(entry, menu, entries)));
   $('empty').hidden = entries.length > 0 || !loaded;
   $('empty').textContent = menu ? 'No links in this menu yet.' : 'No menus yet.';
   $('add-entry').hidden = !passcode || !loaded;

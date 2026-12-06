@@ -15,6 +15,11 @@ async function mockMenus(page) {
       return route.fulfill({status: 401, json: {error: 'Incorrect passcode.'}});
     }
     if (body.action === 'changePasscode') passcode = body.newPasscode;
+    if (body.action === 'reorder') {
+      const menu = menus.find(entry => entry.id === body.menuId);
+      const entries = menu ? menu.items : menus;
+      entries.splice(0, entries.length, ...body.ids.map(id => entries.find(entry => entry.id === id)));
+    }
     if (body.action === 'addMenu') menus.push({id: 'new-menu', name: body.name, items: []});
     if (body.action === 'renameMenu') menus.find(menu => menu.id === body.id).name = body.name;
     if (body.action === 'deleteMenu') menus = menus.filter(menu => menu.id !== body.id);
@@ -117,6 +122,53 @@ test('network errors provide a retry path', async ({page}) => {
   await page.goto('/');
   await expect(page.getByRole('status')).toContainText('Could not load menus');
   await expect(page.getByRole('status')).toContainText('Reload the page to try again.');
+});
+
+test('admin can reorder menus and links with a mouse, keyboard and touch', async ({page}) => {
+  await mockMenus(page);
+  await page.goto('/');
+  await expect(page.getByRole('button', {name: 'Reorder English'})).toHaveCount(0);
+  await unlock(page, 'test-only');
+  const grip = page.getByRole('button', {name: 'Reorder English'});
+  await grip.scrollIntoViewIfNeeded();
+  const from = await grip.boundingBox();
+  const target = await page.getByRole('link', {name: 'Spanish', exact: true}).boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + 4, {steps: 10});
+  await page.mouse.up();
+  const links = page.getByRole('navigation').getByRole('link');
+  await expect(links).toHaveText(['English', 'Spanish']);
+
+  await page.getByRole('link', {name: 'Spanish', exact: true}).click();
+  await page.getByRole('button', {name: 'Add item'}).click();
+  await page.getByLabel('Item name').fill('Vocabulary');
+  await page.getByLabel('URL').fill('https://example.com/');
+  await page.getByRole('button', {name: 'Save item'}).click();
+  const vocabulary = page.getByRole('button', {name: 'Reorder Vocabulary'});
+  await vocabulary.press('ArrowUp');
+  await expect(links).toHaveText(['Vocabulary', 'Practice']);
+  await expect(vocabulary).toBeFocused();
+
+  const practiceGrip = page.getByRole('button', {name: 'Reorder Practice'});
+  await practiceGrip.scrollIntoViewIfNeeded();
+  const touchFrom = await practiceGrip.boundingBox();
+  const touchTo = await page.getByRole('link', {name: 'Vocabulary', exact: true}).boundingBox();
+  const touch = await page.context().newCDPSession(page);
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [
+    {x: touchFrom.x + touchFrom.width / 2, y: touchFrom.y + touchFrom.height / 2}
+  ]});
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [
+    {x: touchTo.x + touchTo.width / 2, y: touchTo.y + 4}
+  ]});
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  await touch.detach();
+  await expect(links).toHaveText(['Practice', 'Vocabulary']);
+
+  await page.reload();
+  await expect(links).toHaveText(['Practice', 'Vocabulary']);
+  await page.getByRole('button', {name: 'Back'}).click();
+  await expect(links).toHaveText(['English', 'Spanish']);
 });
 
 test('mobile taps open a menu and navigate to a link', async ({page}) => {

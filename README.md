@@ -4,6 +4,8 @@ The centered main menu opens one subject at a time. Each item opens in the curre
 
 Admin unlocks controls to add, rename, and delete menus from the main screen and to add, edit, and delete links inside each menu. Deleting a menu also deletes its links after confirmation. Select Admin again to change the passcode or lock editing. Reloading also locks editing.
 
+In Admin, drag a reorder handle to move a menu or link. You can also focus the handle and press Up or Down. The order is saved for everyone.
+
 ## Deployment
 
 Frontend: https://esemmelman.github.io/aubreemenu/
