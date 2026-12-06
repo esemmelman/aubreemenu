@@ -1,4 +1,4 @@
-# Aubree's Learning Menu
+# Aubree's Menu
 
 The centered main menu opens one subject at a time. Each item opens in the current tab. Use the Back arrow in the title row to return to the previous page.
 

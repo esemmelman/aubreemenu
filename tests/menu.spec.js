@@ -209,7 +209,7 @@ test('mobile taps open a menu and navigate to a link', async ({page}) => {
   await page.getByRole('link', {name: 'Spanish'}).tap();
   await expect(page.getByRole('heading', {name: 'Spanish'})).toBeFocused();
   await page.goBack();
-  await expect(page.getByRole('heading', {name: "Aubree's Learning Menu"})).toBeVisible();
+  await expect(page.getByRole('heading', {name: "Aubree's Menu"})).toBeVisible();
   await page.getByRole('link', {name: 'Spanish'}).tap();
   const link = page.getByRole('link', {name: 'Practice'});
   await expect(link).toHaveAttribute('href', 'https://example.com/');
