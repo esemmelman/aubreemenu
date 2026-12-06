@@ -221,7 +221,7 @@ function promptForPasscode() {
 function unlockAdmin() {
   adminUnlocked = true;
   render();
-  $('status').textContent = 'Admin editing is unlocked.';
+  $('status').textContent = '';
 }
 $('admin').onclick = async () => {
   if (adminUnlocked) {
@@ -247,7 +247,7 @@ $('lock-admin').onclick = () => {
   adminUnlocked = false;
   $('admin-options').close();
   render();
-  $('status').textContent = 'Admin editing is locked.';
+  $('status').textContent = '';
 };
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());
 async function submit(event,errorId,work){event.preventDefault();const b=event.submitter;b.disabled=true;$(errorId).textContent='';try{await work()}catch(e){$(errorId).textContent=e.message}finally{b.disabled=false}}
