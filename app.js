@@ -4,8 +4,8 @@ const colors = ['#356946','#275b89','#71549b','#986018','#a34354'];
 const $ = id => document.getElementById(id);
 let items = [], passcode = '', editing = null, deleting = null;
 const selections = new Map();
-async function api(action, data = {}, credential = passcode) {
-  const response = await fetch(API, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data,...(action === 'list' ? {} : {passcode:credential})}),signal:AbortSignal.timeout(20000)});
+async function api(action, data = {}) {
+  const response = await fetch(API, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data,...(action === 'list' ? {} : {passcode})}),signal:AbortSignal.timeout(20000)});
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Unable to complete this request. Please try again.');
   return result;
@@ -57,7 +57,7 @@ $('change-passcode-form').onsubmit=e=>submit(e,'change-passcode-error',async()=>
   const cancel=$('cancel-passcode-change');
   cancel.disabled=true;
   try{
-    await api('changePasscode',{newPasscode},$('current-passcode').value);
+    await api('changePasscode',{newPasscode});
     passcode=newPasscode;
     $('passcode-dialog').close();
     $('status').textContent='Admin passcode changed.';

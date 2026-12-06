@@ -29,7 +29,7 @@ test('five accessible menus, admin CRUD, text scaling and locking',async({page})
   await card.getByRole('button',{name:'Delete selected'}).click();await page.getByRole('button',{name:'Delete item',exact:true}).click();await expect(card.getByRole('option')).toHaveCount(0);
  }
  await page.getByRole('button',{name:'Change passcode'}).click();
- await page.getByLabel('Current passcode',{exact:true}).fill('test-only');
+ await expect(page.getByLabel('Current passcode',{exact:true})).toHaveCount(0);
  await page.getByLabel('New passcode',{exact:true}).fill('updated-test-only');
  await page.getByLabel('Confirm new passcode',{exact:true}).fill('mismatch');
  await page.getByRole('button',{name:'Save passcode'}).click();
