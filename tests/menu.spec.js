@@ -59,7 +59,7 @@ test('admin can create, rename and delete menus and their links', async ({page})
   await page.getByLabel('URL').fill('https://example.com/');
   await page.getByRole('button', {name: 'Save item'}).click();
 
-  await page.getByRole('link', {name: 'Main menu'}).click();
+  await page.getByRole('button', {name: 'Back'}).click();
   await page.getByRole('button', {name: 'Rename Art'}).click();
   await page.getByLabel('Menu name').fill('Studio');
   await page.getByRole('button', {name: 'Save menu'}).click();
@@ -72,7 +72,7 @@ test('admin can create, rename and delete menus and their links', async ({page})
   await page.getByRole('button', {name: 'Delete Drawing guide'}).click();
   await page.getByRole('button', {name: 'Delete item', exact: true}).click();
   await expect(page.getByRole('link', {name: 'Drawing guide'})).toBeHidden();
-  await page.getByRole('link', {name: 'Main menu'}).click();
+  await page.getByRole('button', {name: 'Back'}).click();
   await page.getByRole('button', {name: 'Delete Studio'}).click();
   await expect(page.getByRole('dialog')).toContainText('and all links inside it');
   await page.getByRole('button', {name: 'Cancel'}).click();

@@ -47,7 +47,6 @@ function render() {
   const menu = menus.find(entry => '#' + entry.id === location.hash);
   const entries = menu ? menu.items : menus;
   menuTitle.textContent = menu?.name || homeTitle;
-  $('main-menu').hidden = !menu;
   $('menus').replaceChildren(...entries.map(entry => menuRow(entry, menu)));
   $('empty').hidden = entries.length > 0 || !loaded;
   $('empty').textContent = menu ? 'No links in this menu yet.' : 'No menus yet.';
@@ -106,6 +105,13 @@ window.addEventListener('hashchange', () => {
   window.scrollTo(0, 0);
   menuTitle.focus({preventScroll: true});
 });
+$('back').onclick = () => {
+  if (history.length > 1) {
+    history.back();
+  } else if (location.hash) {
+    location.replace('#');
+  }
+};
 $('skip-menu').onclick = event => {
   event.preventDefault();
   $('menu-title').focus();

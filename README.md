@@ -1,6 +1,6 @@
 # Aubree's Learning Menu
 
-The centered main menu opens one subject at a time. Each item opens in the current tab. Use the browser Back button to return from a link or Main menu to switch subjects.
+The centered main menu opens one subject at a time. Each item opens in the current tab. Use the Back arrow in the title row to return to the previous page.
 
 Text starts at 28px, with 34px and 42px options saved on the device. Admin unlocks controls to add, rename, and delete menus from the main screen and to add, edit, and delete links inside each menu. Deleting a menu also deletes its links after confirmation. After unlocking, use Change passcode and enter the new passcode twice. Lock admin when finished; reloading also locks editing.
 
