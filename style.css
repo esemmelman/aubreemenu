@@ -1,7 +1,7 @@
 :root {
   font: 28px/1.45 Arial, Helvetica, sans-serif;
   color: #18352b;
-  background: #edf1e9;
+  background: #f5f3ee;
   color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -23,15 +23,27 @@ body {
   box-shadow: 0 .3rem 1.3rem #18352b17;
 }
 .menu { container-type: inline-size; }
+.home-menu {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content max-content minmax(0, 1fr);
+}
 h1 {
   font: 700 min(1.65rem, 6cqi)/1.15 Georgia, serif;
   text-align: center;
   overflow-wrap: anywhere;
   margin: .35rem 0 .85rem;
 }
+.home-menu h1 {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  white-space: nowrap;
+}
+.home-menu h1 span:first-child { grid-column: 2; }
+.home-menu .menu-list, .home-menu #empty, .home-menu #add-entry { grid-column: 3 / -1; }
+.home-menu #add-entry { justify-self: start; }
 .menu-list {
   margin: 0;
-  margin-inline-start: max(0px, calc((100% - 620px) / 2));
   padding: 0;
   list-style: none;
 }
@@ -46,16 +58,14 @@ h1 {
   flex: 1 1 7rem;
   min-width: 0;
   display: block;
-  padding: .42rem .6rem;
-  border: 1px solid #c7d8cb;
+  padding: .42rem 0;
   border-radius: .32rem;
-  background: #edf5ec;
   color: #1a4c38;
   font-weight: 700;
   overflow-wrap: anywhere;
   text-decoration: none;
 }
-.menu-list a:hover { background: #deecdf; }
+.menu-list a:hover { background: #f0ede5; }
 .main-menu { display: inline-block; padding: .24rem 0; color: #1a4c38; text-decoration: none; }
 #add-entry { margin-top: .5rem; }
 #empty, #status { overflow-wrap: anywhere; }
